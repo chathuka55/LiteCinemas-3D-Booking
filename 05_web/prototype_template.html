@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lite Cinemas - Seat View Preview (Prototype)</title>
+<style>
+:root{--bg:#0b0b0f;--panel:#131318;--line:#26262e;--txt:#ececf1;--mut:#8a8a96;--red:#e0182d;--green:#35d07f}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#app{display:grid;grid-template-columns:440px 1fr;height:100%}
+#left{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}
+header{padding:18px 20px 8px}header h1{font-size:18px;font-weight:650}header p{color:var(--mut);font-size:12px;margin-top:2px}
+.times{display:flex;gap:8px;padding:6px 20px 8px}
+.times button{background:#1d1d24;border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}
+.times button.on{background:#fff;color:#000}
+#map{padding:4px 12px 4px}
+.cat{font-size:10px;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;margin:12px 4px 6px}
+.row{display:flex;align-items:center;gap:4px;margin:4px 0}
+.row .lbl{width:14px;font-size:10px;color:var(--mut);text-align:center;flex:none}
+.blk{display:flex;gap:3px;flex:1}.blk.l{justify-content:flex-end}
+.gap{width:16px;flex:none}
+.seat{width:13px;height:13px;border-radius:3px;border:1px solid #3d3d4a;background:#1e1e26;cursor:pointer;padding:0;transition:.15s;flex:none}
+.seat:hover{border-color:#fff;transform:scale(1.15)}
+.seat.booked{background:#34343e;border-color:#34343e;cursor:not-allowed;opacity:.5}
+.seat.sel{background:var(--green);border-color:var(--green)}
+.pair{display:flex;gap:2px;padding:2px;border:1px solid #3d3d4a;border-radius:5px;margin:0 2px}
+.screenbar{margin:18px auto 4px;width:72%;height:14px;border-top:3px solid #a9c2ff;border-radius:50% 50% 0 0/100% 100% 0 0;box-shadow:0 -8px 18px -8px #7d9cff}
+.screentxt{text-align:center;font-size:10px;letter-spacing:.3em;color:var(--mut)}
+.legend{display:flex;gap:14px;justify-content:center;font-size:11px;color:var(--mut);padding:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#info{margin:6px 16px 16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0f0f14}
+#info h2{font-size:15px}#info p{font-size:12px;color:var(--mut);margin-top:5px;line-height:1.45}
+#info .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+#info .stats div{background:#18181f;border-radius:8px;padding:8px;font-size:11px;color:var(--mut)}
+#info .stats b{display:block;color:var(--txt);font-size:14px;margin-top:2px}
+.actions{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;border:0;border-radius:10px;padding:10px;font-weight:600;cursor:pointer;font-size:13px}
+.btn.p{background:var(--red);color:#fff}.btn.s{background:#23232b;color:var(--txt)}
+#right{position:relative;min-height:0}
+canvas#c{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#hud{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#000b;border:1px solid #ffffff22;border-radius:999px;padding:7px 14px;font-size:12px;display:flex;gap:8px;align-items:center;backdrop-filter:blur(6px)}
+#hud .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+#tools{position:absolute;bottom:14px;right:14px;display:flex;gap:8px}
+#tools button{background:#000b;border:1px solid #ffffff22;color:#fff;border-radius:10px;padding:8px 12px;font-size:12px;cursor:pointer}
+#hint{position:absolute;bottom:14px;left:14px;font-size:11px;color:#fffb;background:#0009;padding:6px 10px;border-radius:8px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);font-size:13px;color:var(--mut)}
+@media (max-width:860px){#app{grid-template-columns:1fr;grid-template-rows:50% 50%}#left{order:2}#right{order:1}}
+</style></head><body>
+<div id="app">
+<aside id="left">
+ <header><h1>Lite Cinemas</h1><p>Hall 1 &middot; Your neighbourhood cinema &middot; prototype seat-view preview</p></header>
+ <div class="times"><button>10:30</button><button class="on">14:00 &middot; 3D</button><button>18:30 &middot; 3D</button><button>21:15</button></div>
+ <div id="map"></div>
+ <div class="screenbar"></div><div class="screentxt">ALL EYES THIS WAY PLEASE</div>
+ <div class="legend"><span><i style="background:#1e1e26;border:1px solid #3d3d4a"></i>Available</span><span><i style="background:#34343e"></i>Booked</span><span><i style="background:var(--green)"></i>Selected</span></div>
+ <div id="info"><h2>Pick a seat</h2><p>Tap any seat to fly into the hall and see the screen from that exact seat. Drag the view to look around.</p></div>
+</aside>
+<main id="right">
+ <canvas id="c"></canvas>
+ <div id="hud"><span class="dot"></span><span id="hudtxt">Hall overview</span></div>
+ <div id="hint">Drag to look around &middot; drop a trailer video on the hall</div>
+ <div id="tools"><button id="btnEntr">View from entrance</button><button id="btnOver">Hall overview</button><button id="btnTrailer">Load trailer</button><button id="btnSound" style="display:none">Sound on</button><input id="fileTrailer" type="file" accept="video/*" hidden></div>
+ <div id="loading">Loading hall&hellip;</div>
+</main></div>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script>
+<script id="layout" type="application/json">__LAYOUT__</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const SHELL_B64="__SHELL__", SEAT_B64="__SEAT__";
+const LAYOUT=JSON.parse(document.getElementById('layout').textContent);
+const b64ToBuf=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
+const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
+
+// ---------- renderer / scene ----------
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.NeutralToneMapping; renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x05060a);
+const camera=new THREE.PerspectiveCamera(60,1,0.05,100);
+scene.add(new THREE.HemisphereLight(0x9ab6ff,0x220a0c,0.6));
+scene.add(new THREE.AmbientLight(0x3050a0,0.3));
+for(const z of [-3,-7.5,-12,-15.5]){const p=new THREE.PointLight(0x7fa0ff,6,14,1.6);p.position.set(0,6.2,z);scene.add(p)}
+for(const x of [-6.5,6.5]) for(const z of [-4,-10,-15]){const p=new THREE.PointLight(0xff2010,3,6,2);p.position.set(x,3.5,z);scene.add(p)}
+for(const x of [-6.9,6.9]) for(const z of [-2.4,-5.6,-8.8,-12,-15.2]){const p=new THREE.SpotLight(0xffe2b8,6,7,0.9,0.6,1.6);p.position.set(x,2.75,z);p.target.position.set(x*0.8,0,z);scene.add(p,p.target)}
+const scrL=new THREE.PointLight(0xc8d6ff,16,22,1.4); scrL.position.set(0,4,-2.8); scene.add(scrL);
+
+// ---------- screen content (canvas placeholder; swap for a THREE.VideoTexture of the trailer) ----------
+const sc=document.createElement('canvas'); sc.width=1024; sc.height=432; const sx=sc.getContext('2d');
+const screenTex=new THREE.CanvasTexture(sc); screenTex.colorSpace=THREE.SRGBColorSpace; screenTex.flipY=false;
+function drawMovie(t){
+  const g=sx.createLinearGradient(0,0,0,sc.height); g.addColorStop(0,'#f4dcbc'); g.addColorStop(.6,'#ebc69c'); g.addColorStop(1,'#b98552');
+  sx.fillStyle=g; sx.fillRect(0,0,sc.width,sc.height);
+  for(let k=0;k<3;k++){ sx.beginPath(); sx.moveTo(0,sc.height);
+    for(let x=0;x<=sc.width;x+=8){ sx.lineTo(x, sc.height*(.58+k*.12)+Math.sin(x*.006+k*2+t*.00012*(k+1))*26*(1+k*.4)) }
+    sx.lineTo(sc.width,sc.height); sx.closePath(); sx.fillStyle=['#dcab76','#c98f57','#a86c3c'][k]; sx.fill() }
+  sx.fillStyle='#2a1a10'; sx.fillRect((t*.02)%(sc.width+40)-20, sc.height*.6-22, 4, 18);
+  sx.fillStyle='rgba(255,255,255,.9)'; sx.font='600 30px system-ui'; sx.textAlign='center'; sx.fillText('LITE CINEMAS',sc.width/2,52);
+  screenTex.needsUpdate=true;
+}
+
+// ---------- load the Blender exports ----------
+const loader=new GLTFLoader();
+const parse=b=>new Promise((res,rej)=>loader.parse(b64ToBuf(b),'',res,rej));
+let videoTex=null;
+const [shell,seat]=await Promise.all([parse(SHELL_B64),parse(SEAT_B64)]);
+shell.scene.traverse(o=>{ if(o.isMesh && o.name.startsWith('SCREEN')) o.material=new THREE.MeshBasicMaterial({map:screenTex,toneMapped:false}) });
+scene.add(shell.scene);
+// velvet: three.js sheen is stronger than Blender's, tone it down so seats stay red
+seat.scene.traverse(o=>{ if(o.isMesh && o.material && o.material.sheen>0){ o.material.sheenColor.multiplyScalar(0.35); o.material.sheenRoughness=0.6; }});
+const seats=LAYOUT.seats, M=new THREE.Matrix4();
+function instance(node,positions){
+  node.position.set(0,0,0); node.updateMatrixWorld(true);
+  node.traverse(o=>{ if(!o.isMesh) return;
+    const im=new THREE.InstancedMesh(o.geometry,o.material,positions.length), local=o.matrixWorld.clone();
+    positions.forEach((p,i)=>{ M.makeTranslation(p[0],p[1],p[2]).multiply(local); im.setMatrixAt(i,M) });
+    scene.add(im) });
+}
+instance(seat.scene.getObjectByName('SEAT'), seats.map(s=>s.position));
+instance(seat.scene.getObjectByName('SEAT_END'), LAYOUT.seatEnds);
+document.getElementById('loading').remove();
+
+// ---------- camera: fly-to + drag-to-look ----------
+const SCREEN_C=new THREE.Vector3(...LAYOUT.screen.center);
+const OVER={pos:new THREE.Vector3(5.2,5.0,-16.2), target:new THREE.Vector3(-0.8,1.2,-5.0)};
+const target=OVER.target.clone(); camera.position.copy(OVER.pos);
+let anim=null, yaw=0, pitch=0;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function flyTo(pos,tgt,dur=1800){ anim={p0:camera.position.clone(),t0:target.clone(),p1:pos.clone(),t1:tgt.clone(),s:performance.now(),dur}; yaw=0; pitch=0 }
+let drag=null;
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing'});
+canvas.addEventListener('pointermove',e=>{ if(!drag) return; yaw+= (e.clientX-drag.x)*.004; pitch+=(e.clientY-drag.y)*.004;
+  yaw=Math.max(-1.3,Math.min(1.3,yaw)); pitch=Math.max(-.7,Math.min(.7,pitch)); drag={x:e.clientX,y:e.clientY} });
+const endDrag=()=>{drag=null;canvas.style.cursor='grab'}; canvas.addEventListener('pointerup',endDrag); canvas.addEventListener('pointercancel',endDrag);
+const dir=new THREE.Vector3();
+function updateCamera(now){
+  if(anim){ const k=ease(Math.min(1,(now-anim.s)/anim.dur));
+    camera.position.lerpVectors(anim.p0,anim.p1,k); camera.position.y+=Math.sin(Math.PI*k)*1.0;
+    target.lerpVectors(anim.t0,anim.t1,k); if(k>=1) anim=null }
+  else { yaw*=.995; pitch*=.995 }   // slowly settle back towards the screen
+  dir.subVectors(target,camera.position).normalize();
+  const y0=Math.atan2(dir.x,dir.z), p0=Math.asin(dir.y);
+  const y=y0+yaw, p=Math.max(-1.2,Math.min(1.2,p0+pitch));
+  camera.lookAt(camera.position.x+Math.sin(y)*Math.cos(p), camera.position.y+Math.sin(p), camera.position.z+Math.cos(y)*Math.cos(p));
+}
+function resize(){ const r=canvas.parentElement.getBoundingClientRect(); renderer.setSize(r.width,r.height,false); camera.aspect=r.width/r.height; camera.updateProjectionMatrix() }
+addEventListener('resize',resize); resize();
+renderer.setAnimationLoop(t=>{ if(!videoTex) drawMovie(t); updateCamera(performance.now()); renderer.render(scene,camera) });
+
+const hud=document.getElementById('hudtxt');
+// ---------- trailer on the screen (file picker, drag & drop, or trailer.mp4 next to this page) ----------
+const video=document.createElement('video'); video.loop=true; video.muted=true; video.playsInline=true; video.crossOrigin='anonymous';
+const screenMeshes=[]; shell.scene.traverse(o=>{ if(o.isMesh && o.name.startsWith('SCREEN')) screenMeshes.push(o) });
+function useVideo(src){ video.src=src; video.play().then(()=>{
+    videoTex=new THREE.VideoTexture(video); videoTex.colorSpace=THREE.SRGBColorSpace; videoTex.flipY=false;
+    screenMeshes.forEach(m=>{ m.material.map=videoTex; m.material.needsUpdate=true });
+    document.getElementById('btnSound').style.display='';
+  }).catch(e=>console.warn('video',e)); }
+document.getElementById('btnTrailer').onclick=()=>document.getElementById('fileTrailer').click();
+document.getElementById('fileTrailer').onchange=e=>{ const f=e.target.files[0]; if(f) useVideo(URL.createObjectURL(f)) };
+document.getElementById('btnSound').onclick=e=>{ video.muted=!video.muted; e.target.textContent=video.muted?'Sound on':'Sound off' };
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(f && f.type.startsWith('video')) useVideo(URL.createObjectURL(f)) });
+if(location.protocol.startsWith('http')) fetch('trailer.mp4',{method:'HEAD'}).then(r=>{ if(r.ok) useVideo('trailer.mp4') }).catch(()=>{});
+// ---------- projector beam (soft additive cone from the booth port to the screen) ----------
+if(LAYOUT.projectorLens){
+  const L0=new THREE.Vector3(...LAYOUT.projectorLens), C=new THREE.Vector3(...LAYOUT.screen.center);
+  const hw=LAYOUT.screen.width/2, hh=LAYOUT.screen.height/2, zS=C.z+0.35;
+  const pts=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>new THREE.Vector3(C.x+x,C.y+y,zS));
+  const g=new THREE.BufferGeometry(), pos=[]; for(let i=0;i<4;i++){ const a=pts[i], b=pts[(i+1)%4]; pos.push(L0.x,L0.y,L0.z,a.x,a.y,a.z,b.x,b.y,b.z) }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  const beam=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xaec4ff,transparent:true,opacity:0.035,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
+  scene.add(beam);
+}
+// ---------- entrance view ----------
+document.getElementById('btnEntr').onclick=()=>{ if(!LAYOUT.entrance) return;
+  const d=new THREE.Vector3(...LAYOUT.entrance.door); flyTo(new THREE.Vector3(d.x,d.y+1.6,d.z+0.6), new THREE.Vector3(d.x,1.0,d.z+9)); hud.textContent='Entrance - 5 steps down into the hall' };
+window.__cam=(p,t)=>{ flyTo(new THREE.Vector3(...p),new THREE.Vector3(...t),10) };
+// ---------- seat map (same layout as the real booking page: screen at the bottom) ----------
+const hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h};
+seats.forEach(s=>s.booked=(hash(s.id)%100)<20);
+const byRow={}; seats.forEach(s=>(byRow[s.row]??=[]).push(s));
+const btnOf={}; const mapEl=document.getElementById('map'); let lastType=null;
+function seatBtn(s){ const b=el('button','seat'+(s.booked?' booked':'')); b.title=s.id; btnOf[s.id]=b; b.onclick=()=>choose(s); return b }
+for(const r of LAYOUT.rowOrderBackToFront){
+  const list=byRow[r].sort((a,b)=>a.number-b.number), type=list[0].type;
+  if(type!==lastType){ const cat=LAYOUT.categories[type];
+    mapEl.append(el('div','cat', type==='BOX'?`3D Box (couple) - LKR ${cat.price}`:`3D ODC - LKR ${cat.price} full / ${cat.halfPrice} half`)); lastType=type }
+  const row=el('div','row'), L=el('div','blk l'), R=el('div','blk');
+  if(type==='BOX'){ for(let i=0;i<list.length;i+=2){ const p=el('div','pair'); p.append(seatBtn(list[i]),seatBtn(list[i+1])); (list[i].mapSide==='left'?L:R).append(p) } }
+  else list.forEach(s=>(s.mapSide==='left'?L:R).append(seatBtn(s)));
+  row.append(el('span','lbl',r),L,el('span','gap'),R,el('span','lbl',r)); mapEl.append(row);
+}
+const info=document.getElementById('info');
+function choose(s){
+  if(s.booked) return;
+  document.querySelectorAll('.seat.sel').forEach(b=>b.classList.remove('sel'));
+  const ids=s.pairId? s.pairId.split('-') : [s.id]; ids.forEach(id=>btnOf[id]?.classList.add('sel'));
+  const eye=new THREE.Vector3(...s.eye); flyTo(eye,SCREEN_C);
+  hud.textContent='View from '+s.id;
+  const dist=eye.distanceTo(SCREEN_C), off=Math.abs(Math.atan2(eye.x-SCREEN_C.x, Math.abs(eye.z-SCREEN_C.z))*180/Math.PI);
+  const cat=LAYOUT.categories[s.type];
+  info.innerHTML=`<h2>${s.pairId? 'Couple box '+s.pairId.replace('-',' + ') : 'Seat '+s.id}</h2>
+   <p>${cat.label} &middot; Row ${s.row}</p>
+   <div class="stats"><div>Price<b>LKR ${cat.price}</b></div><div>To screen<b>${dist.toFixed(1)} m</b></div><div>Off-centre<b>${off.toFixed(0)}&deg;</b></div></div>
+   <div class="actions"><button class="btn s" id="bBack">Overview</button><button class="btn p" id="bBook">Select seat${s.pairId?'s':''}</button></div>`;
+  document.getElementById('bBack').onclick=goOver;
+  document.getElementById('bBook').onclick=e=>{e.target.textContent='Added (prototype)'};
+}
+function goOver(){ flyTo(OVER.pos,OVER.target); hud.textContent='Hall overview' }
+document.getElementById('btnOver').onclick=goOver;
+</script></body></html>

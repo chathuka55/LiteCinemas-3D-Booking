@@ -1,63 +1,77 @@
-# Lite Cinemas - 3D Seat-View Booking (work sample)
+# Lite Cinemas – 3D Seat-View Booking
 
-Goal: a booking site where tapping a seat flies the camera into a 3D copy of the real hall and
-shows the screen from that exact seat (like the reference "View from B4" video).
+A cinema booking site for **Lite Cinemas, Hall 1** with a 3D seat-view preview. The customer picks a show and taps
+a seat on the map. The camera then flies into a 3D model of the real hall and shows the screen from that exact seat,
+before they book.
 
-## Folder layout
-01_reference/          put the hall photos + reference video here (keep originals)
+The hall was modelled in Blender from photos of the real hall and the online seat map.
+
+## Status
+
+| Phase | What | State |
+|---|---|---|
+| 1 | Reference analysis (photos, seat map, reference video) | Done |
+| 2 | Blender model of Hall 1 (procedural, re-buildable from scripts) | Done |
+| 3 | Web assets (GLB models + `seats.json`) and a single-file three.js prototype | Done |
+| 4 | Detail pass: velvet seats with cup holders, entrance with 5 steps, projector booth, textures | Done |
+| 5 | Next.js booking app: home, booking flow, my bookings, 3D viewer | Done |
+| 6 | Mock backend (route handlers + JSON file) with seat holds and conflict checks | Done |
+| 7 | Real database (Supabase/Postgres) and auth | Next |
+| 8 | Payments, admin, real trailer and posters, model accuracy pass | Later |
+
+## Repository layout
+
+```
+01_reference/        original hall photos and reference video (not tracked)
 02_blender/
-  cinema_hall.blend    full 3D scene (collections: HALL_SHELL, SEATS, BOXES, VIEWPOINTS, LIGHTS, CAMERAS)
-  scripts/01_build_shell.py   walls, pillars, red LED band, acoustic panels, ceiling, stage, curved SCREEN, tiers
-  scripts/02_build_seats.py   seat model, 182 ODC seats (C-K), 14 couple boxes (A-B), VIEW_<seat> empties, seats.json
-  scripts/03_lights_cameras.py  lights, comparison cameras (match photos 1/2/4/6), render settings
-  scripts/04_export_web.py    GLB exports + seats.json
-  textures/            generated tile / carpet / fabric textures
-03_exports/
-  cinema_shell.glb     hall + screen + box partitions (no seats)   ~590 KB raw, ~120 KB gzipped
-  seat.glb             one seat (node SEAT) + end armrest (node SEAT_END), use THREE.InstancedMesh
-  cinema_full.glb      everything, for quick previews (drag into https://gltf-viewer.donmccurdy.com)
-  seats.json           210 seats: id, row, number, type, price, position, eye, lookAt, mapSide, pairId
-04_renders/            Blender renders from the photo-matching cameras
-05_web/
-  seat-preview-prototype.html   single-file working prototype (needs internet for three.js CDN)
-  prototype_template.html       same page with __SHELL__/__SEAT__/__LAYOUT__ placeholders
+  cinema_hall.blend  full 3D scene
+  scripts/           01_build_shell.py, 02_build_seats.py, 03_lights_cameras.py, 04_export_web.py
+  textures/          generated tile / carpet / fabric textures
+03_exports/          cinema_shell.glb, seat.glb, cinema_full.glb, seats.json
+04_renders/          Blender renders from the photo-matching cameras
+05_web/              first single-file three.js prototype
+docs/                original project phase notes
+lite-cinemas-web/    the Next.js booking site (see below)
+```
 
-Rebuild: open Blender > Scripting > run scripts 01, 02, 03, 04 in order.
+To rebuild the 3D assets: open `cinema_hall.blend` in Blender, then run scripts `01` to `04` from the Scripting tab
+in order. The exports are copied into `lite-cinemas-web/public/models/`.
 
-## Hall model (from the photos + online seat map)
-- Seat map: A-B = 3D BOX couple boxes (7 pairs/row, LKR 900); C-K = 3D ODC (LKR 800 / 400 half).
-- C and G have 21 seats, other ODC rows 20. Seats 1-8 = right-hand block when seated
-  (seat 8 on the aisle), 9-20/21 = left-hand block (seat 9 on the aisle). K is the front row.
-- Assumed sizes (CHANGE in 01_build_shell.py -> H dict once measured):
-  hall 14.6 m wide x 17 m deep x 7.5 m high, screen 12.6 x 5.3 m (curved, 0.45 m sag),
-  row pitch 1.0 m, rise 0.14 m per row, seat pitch 0.56 m, front row 4.5 m from the front wall.
-- Coordinates in seats.json are three.js (Y-up, metres). A seated viewer looks towards +Z.
+## The hall model
 
-## Phases
-1. DONE  Reference analysis, seat-map logic, project structure
-2. DONE  Blender hall v1 (procedural, re-buildable), photo-matching renders
-3. DONE  Web assets + single-file prototype: seat map -> fly-in -> drag-to-look, moving screen
-4. NEXT  Accuracy pass (needs: tape measurements, seat close-ups, entrance/back-wall photos)
-5. NEXT  Look pass: baked lighting (Cycles lightmap bake) or HDR-ish emissive tuning, seat number labels
-6. LATER (Claude Code) Booking app: Next.js + React Three Fiber (or vanilla three),
-         showtimes, seat locking/holds, checkout, admin; trailer as THREE.VideoTexture on mesh "SCREEN"
-7. LATER Performance: gltf-transform (meshopt + KTX2/WebP), lazy-load 3D after the seat map, mobile tests
+- 210 seats. Rows **A-B** are 14 couple boxes (7 pairs per row, LKR 900 a seat). Rows **C-K** are ODC seats
+  (LKR 800 full / LKR 400 half).
+- Rows C and G have 21 seats, the other ODC rows 20. Row K is the front row.
+- Seats are exported with id, row, number, type, price, position, eye point, look-at target and `pairId`
+  (couple boxes are always booked together).
+- Sizes are assumed until the hall is measured: 14.6 m wide, about 17-19 m deep, 7.5 m high, curved screen
+  12.6 x 5.3 m. They are set in the `H` dict in `01_build_shell.py`.
 
-## Notes for the Claude Code phase
-- Seats: one InstancedMesh per seat primitive; positions from seats.json; seatEnds for row-end armrests.
-- Screen mesh "SCREEN" has UV 0..1 (u=0 = viewer's left). Use texture.flipY = false (glTF convention).
-- Couple boxes: seats share pairId (e.g. "B3-B4") -> book both together.
-- Booked/available state must come from the backend; the prototype fakes it.
+## The booking site (`lite-cinemas-web/`)
 
-## v2 (detail pass)
-- Seats: rounded velvet backrest with stitched V-panel + magenta piping, padded cushion with number plaque,
-  black armrests with round cup holders (from the seat reference photo). Velvet uses glTF sheen.
-- Entrance: door at the top of the centre aisle behind the box rows, 5 lit steps down, steel handrails,
-  padded doors opened into a dim corridor, green EXIT sign. Every aisle riser has amber step lights.
-- Projector: booth port above/beside the entrance (lens glow) + soft projector beam in the web view.
-- Textures: generated tileable PBR maps (colour + normal) for plaster, acoustic fabric, carpets,
-  ceiling tiles, LED diffuser, AC units, padded doors, partitions, velvet.
-- Web prototype: "Load trailer" button (or drag a video onto the page) plays it on the curved screen;
-  served over http, a file named trailer.mp4 next to the page plays automatically.
-- Assumption: entrance landing is ~0.9 m above the back box row (5 x 0.18 m steps). Change H["stair"] in 01_build_shell.py.
-# LiteCinemas-3D-Booking
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, React Three Fiber, GSAP and React Bits components.
+
+```bash
+cd lite-cinemas-web
+npm install
+npm run dev        # http://localhost:3000
+```
+
+- `/` home page, `/book` booking flow, `/bookings` my bookings.
+- Booking flow: pick film, day and time, then pick seats on the map (max 8) with a 3D fly-in view,
+  then enter details (seats are held server-side for 5 minutes), then get the ticket.
+- The server re-checks seats, pairs and prices on every booking and returns 409 with the conflicting seats if
+  someone else took them.
+- Put a trailer at `public/media/trailer.mp4` and it plays on the 3D screen.
+- The mock backend stores bookings in `.data/db.json` (delete it to reset). It also simulates sold seats so the
+  demo hall is never empty. Both go away when Supabase replaces it.
+
+More detail is in [`lite-cinemas-web/docs/`](lite-cinemas-web/docs): overview, architecture, 3D pipeline, booking flow,
+backend plan, UI components and roadmap.
+
+## Next steps
+
+- Supabase backend (`book_seats` RPC, realtime seat updates) and phone OTP auth
+- Films, shows and prices from the database, plus an admin page
+- Payments (PayHere or a card gateway), ticket QR code, SMS/email confirmation
+- Real trailer and posters, tape measurements of the hall, mobile polish, model compression
