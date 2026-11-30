@@ -1,0 +1,27 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource/oswald/500.css";
+@import "@fontsource/oswald/600.css";
+
+/* Lite Cinemas theme: night hall, seat-velvet red, screen-glow blue. Dark in both OS themes. */
+:root {
+  color-scheme: dark;
+  --bg: #0c0c11;
+  --panel: #13131a;
+  --ink: #f1f1f5;
+  --red: #d3202f;
+  --red2: #ff4757;
+  --glow: #a9c2ff;
+  --ok: #35d07f;
+}
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Oswald", Impact, sans-serif;
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+:focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
