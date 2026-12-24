@@ -8,7 +8,8 @@ import type { Booking } from '@/lib/types';
 const Body = z.object({
   showId: z.string(),
   deviceId: z.string().min(8).max(64),
-  seats: z.array(z.object({ id: z.string().regex(/^[A-K]\d{1,2}$/), kind: z.enum(['box', 'full', 'half']) })).min(1).max(MAX_SEATS),
+  seats: z.array(z.object({ id: z.string().regex(/^[A-K]\d{1,2}$/), kind: z.enum(['box', 'full', 'half']) })).min(1).max(MAX_SEATS)
+    .refine(seats => new Set(seats.map(s => s.id)).size === seats.length, 'Each seat can only be booked once'),
   customer: z.object({
     name: z.string().trim().min(2).max(80),
     phone: z.string().trim().regex(/^(?:0|\+?94)7\d{8}$/, 'Sri Lankan mobile number'),
